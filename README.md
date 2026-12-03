@@ -1,14 +1,84 @@
 # bot.shutdown
 
-Telegram-бот графіків відключень електроенергії. Користувач обирає місто та підчергу, бот надсилає поточний графік і нові зміни. Перше місто — Хмельницький.
+Telegram bot for Ukrainian power outage schedules. A user picks a city and an outage sub-queue, and the bot sends the current schedule and a new one whenever it changes. The first city is Khmelnytskyi.
 
-## Розробка
+> **Status:** early development. The application currently loads its configuration, checks the database connection and exits. There is no bot logic yet.
 
+## Requirements
+
+- Python 3.12+
+- [uv](https://docs.astral.sh/uv/)
+- MySQL 8 or newer, installed locally (no Docker)
+
+## Setup
+
+### 1. Install and start MySQL
+
+On macOS with Homebrew:
+
+```bash
+brew install mysql
+brew services start mysql
 ```
+
+### 2. Create the databases and user
+
+Open a MySQL shell as an administrator (add `-p` if `root` has a password):
+
+```bash
+mysql -u root
+```
+
+Then run, replacing `<password>` with your own:
+
+```sql
+CREATE DATABASE local_shutdown_db CHARACTER SET utf8mb4;
+CREATE DATABASE local_shutdown_db_test CHARACTER SET utf8mb4;
+
+CREATE USER 'bot'@'localhost' IDENTIFIED BY '<password>';
+GRANT ALL PRIVILEGES ON local_shutdown_db.* TO 'bot'@'localhost';
+GRANT ALL PRIVILEGES ON local_shutdown_db_test.* TO 'bot'@'localhost';
+```
+
+### 3. Create a Telegram bot
+
+Send `/newbot` to [@BotFather](https://t.me/BotFather) and copy the token. If you already have a bot, use its token.
+
+### 4. Configure the environment
+
+```bash
 cp .env.example .env
+```
+
+Edit `.env`. It is ignored by git; never commit it.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `BOT_TOKEN` | yes | | Token from BotFather |
+| `DATABASE_URL` | yes | | `mysql+asyncmy://bot:<password>@127.0.0.1:3306/local_shutdown_db` |
+| `ADMIN_IDS` | no | `[]` | Telegram user IDs of admins as a JSON list, e.g. `[123456789]` |
+| `DB_POOL_SIZE` | no | `2` | Database connection pool size |
+| `FETCH_INTERVAL_SECONDS` | no | `600` | How often to fetch schedules |
+| `PUBLIC_BASE_URL` | no | | Public URL of the HTTP API |
+
+Percent-encode special characters in the database password (`@` becomes `%40`, `:` becomes `%3A`, `/` becomes `%2F`, `#` becomes `%23`).
+
+### 5. Install dependencies and run
+
+```bash
 uv sync
 uv run bot
-uv run ruff check
-uv run mypy src
-uv run pytest
+```
+
+A successful start logs a JSON line with `"message": "Connection to database is successful"`.
+
+If a required variable is missing or a value is invalid, the application exits with code 1 and logs the names of the affected variables.
+
+## Development
+
+```bash
+uv run ruff check     # lint
+uv run ruff format    # format
+uv run mypy src       # type check
+uv run pytest         # tests
 ```

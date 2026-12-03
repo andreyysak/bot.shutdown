@@ -13,10 +13,10 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 Tooling is set up (BS-8); the package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
-- `uv run bot`: run the bot (console script `bot = "bot:main"`; currently a stub)
+- `uv run bot`: run the bot (console script `bot = "bot:main"`; checks config and the database, no bot logic yet)
 - `uv run ruff check` / `uv run ruff format`: lint / format
 - `uv run mypy src`: type check (strict)
-- `uv run pytest`: all tests; a single test: `uv run pytest tests/test_smoke.py::test_main_runs`
+- `uv run pytest`: all tests; a single test: `uv run pytest tests/test_smoke.py::test_settings_require_token_and_database_url`
 
 Copy `.env.example` to `.env` for local settings.
 

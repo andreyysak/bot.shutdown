@@ -55,3 +55,4 @@ testpaths = ["tests"]
 python_version = "3.12"
 strict = true
 mypy_path = "src"
+plugins = ["pydantic.mypy"]
