@@ -34,3 +34,11 @@ def test_main_exits_and_names_missing_variable(
   assert exit_info.value.code == 1
   assert 'BOT_TOKEN' in output
   assert 'secret' not in output
+
+
+async def test_network_is_blocked_in_tests() -> None:
+  import httpx
+
+  with pytest.raises(AssertionError, match='hoe.com.ua'):
+    async with httpx.AsyncClient() as client:
+      await client.get('https://hoe.com.ua/')

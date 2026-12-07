@@ -1,5 +1,7 @@
+import socket
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -11,6 +13,21 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engin
 from sqlalchemy.pool import NullPool
 
 ROOT = Path(__file__).resolve().parent.parent
+LOCAL_HOSTS = {'localhost', '127.0.0.1', '::1'}
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+  """Тести не звертаються до реальних сайтів і Telegram: дозволена лише локальна база."""
+  resolve = socket.getaddrinfo
+
+  def guarded(host: Any, *args: Any, **kwargs: Any) -> Any:
+    name = host.decode() if isinstance(host, bytes) else host
+    if name is not None and name not in LOCAL_HOSTS:
+      raise AssertionError(f'Тест намагається звернутися до мережі: {name}')
+    return resolve(host, *args, **kwargs)
+
+  monkeypatch.setattr(socket, 'getaddrinfo', guarded)
 
 
 class DatabaseTestSettings(BaseSettings):

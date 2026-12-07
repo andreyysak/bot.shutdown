@@ -10,7 +10,7 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`), BS-22 (change notifications: `services/notifications.py` enqueues on refresh events, `telegram/sender.py` sends with rate limit and retries). The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`), BS-22 (change notifications: `services/notifications.py` enqueues on refresh events, `telegram/sender.py` sends with rate limit and retries), BS-28 (end-to-end test `tests/test_end_to_end.py`, CI in `.github/workflows/ci.yml`). The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
 - `uv run bot`: run the bot (console script `bot = "bot:main"`): refreshes schedules of active cities every `FETCH_INTERVAL_SECONDS` and alerts `ADMIN_IDS`, sends queued notifications, and runs Telegram polling, all in one process; stops on SIGTERM/SIGINT
@@ -19,7 +19,7 @@ Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations,
 - `uv run mypy src`: type check (strict)
 - `uv run pytest`: all tests; a single test: `uv run pytest tests/test_smoke.py::test_settings_require_token_and_database_url`
 
-Copy `.env.example` to `.env` for local settings. Database tests use `TEST_DATABASE_URL` (a database whose name ends with `_test`; the tests drop its tables) and are skipped without it.
+Copy `.env.example` to `.env` for local settings. CI (GitHub Actions, MySQL 8.4 service) runs ruff, ruff format --check, mypy, migrations (upgrade, `alembic check`, downgrade, upgrade) and pytest on pushes to develop/main and on pull requests. Tests must not touch the network: an autouse fixture in `tests/conftest.py` allows only local hosts. Database tests use `TEST_DATABASE_URL` (a database whose name ends with `_test`; the tests drop its tables) and are skipped without it.
 
 Code style: 2-space indent, single quotes (configured in ruff). Comments and docstrings are in Ukrainian.
 
