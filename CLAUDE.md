@@ -10,7 +10,7 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry). The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`). The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
 - `uv run bot`: run the bot (console script `bot = "bot:main"`; checks config and the database, no bot logic yet)
@@ -55,13 +55,15 @@ Invariants:
 - Intervals are minutes 0–1440 in the city's timezone (`Europe/Kyiv`); timestamps are UTC.
 - Notifications are deduplicated by a database key so restarts do not resend them.
 
-## Khmelnytskyi source (observed 2026-11-30)
+## Khmelnytskyi source (observed 2026-11-30, 2026-12-07)
 
-Schedule: `https://hoe.com.ua/page/pogodinni-vidkljuchennja`, server-rendered HTML in `div.post`.
+Schedule: `https://hoe.com.ua/page/pogodinni-vidkljuchennja`, server-rendered HTML in `div.post`. Parser: `providers/hoe.py`, fixtures in `tests/fixtures/hoe/` (add a new one whenever the format surprises us).
 
-- Date appears inside the intro sentence as `DD.MM.YYYY`.
-- Lines are `<br />`-separated: `Підчерга 1.1 – 11:00-14:00; 17:00-21:00.` (en dash after the label, hyphen in ranges, `24:00` for end of day). Sub-queues 1.1–6.2.
-- Forecasts for the next day are also published as separate `/post/...` pages with inconsistent slugs. Some archived schedules are images or PDFs.
+- The post holds several blocks separated by `<hr>`, newest first: the initial schedule (date as `07.12.2026 р.`) and updates (`оновлено графік … на 7 грудня (оновлено з 10:00)`, day and month without a year, sometimes `7&nbsp;грудня`).
+- A block headed `Додаткові години відсутності електроенергії` lists only some sub-queues; those hours are added to the previous schedule of that date. Every other block is a full schedule of all sub-queues 1.1–6.2.
+- Lines are `<br />`-separated: `Підчерга 1.1 – 11:00-14:00; 17:00-21:00.` (en dash after the label, hyphen in ranges, `24:00` for end of day, trailing dot sometimes missing).
+- Tomorrow's schedule is a separate `/post/...` page with an inconsistent slug (`prognoz-gpv-na-8-grudnja`, `pogodinni-vidkljuchennja-na-4-grudnja`, `prognoz-obmezhen-na-12-listopada`). The provider finds it in the news list `/post/novini-kompaniji`. Older archived schedules are PNG images; an image-only schedule raises `ParseError`.
+- Not yet seen: a day without outages. The parser treats a dated ГПВ block saying `не застосовуватимуться` as "no outages for all sub-queues"; confirm against a real page when one appears.
 
 Address lookup (undocumented endpoints behind `/shutdown/queue`, sent with `X-Requested-With: XMLHttpRequest`):
 
