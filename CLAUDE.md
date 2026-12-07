@@ -10,7 +10,7 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories). The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry). The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
 - `uv run bot`: run the bot (console script `bot = "bot:main"`; checks config and the database, no bot logic yet)
@@ -38,7 +38,7 @@ Deployment constraint: **no Docker**. The bot runs on a weak server shared with 
 
 Package `src/bot/`:
 
-- `providers/`: one module per data source, selected by `cities.provider_key`. Implements `ScheduleProvider.fetch()`, optionally `AddressLookup`.
+- `providers/`: one module per data source, selected by `cities.provider_key`. Subclasses `ScheduleProvider` (`base.py`), sets `key`, decorates with `@register`, implements `fetch()` and optionally the `AddressLookup` methods. `registry.py` imports every module of the package automatically; the core uses only `base` and `registry`, and a test enforces it.
 - `domain/`: schedules, intervals, diffing. No aiogram or database imports.
 - `db/`: models (`models.py`), `UtcDateTime` and naming convention (`base.py`), repositories (`repositories/`, plain async functions taking an `AsyncSession`; the caller owns the transaction).
 - `services/`: schedule refresh, notifications, power monitoring.
