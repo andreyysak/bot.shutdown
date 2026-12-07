@@ -10,7 +10,7 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`), BS-22 (change notifications: `services/notifications.py` enqueues on refresh events, `telegram/sender.py` sends with rate limit and retries), BS-28 (end-to-end test `tests/test_end_to_end.py`, CI in `.github/workflows/ci.yml`), BS-33 (preparation for many cities: alphabetical city picker, shared provider helpers in `providers/common.py`), BS-34 (Lviv, `providers/loe.py`, migration 0005), BS-35 (Odesa and the shared DTEK provider, `providers/dtek.py`, migration 0006), BS-39 (Zhytomyr, `providers/ztoe.py`, migration 0007), BS-40 (Rivne, `providers/roe.py`, migration 0008). Next: epic BS-32, one ticket per oblast centre (BS-34…BS-54); BS-29 (deploy) is postponed by the owner. The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`), BS-22 (change notifications: `services/notifications.py` enqueues on refresh events, `telegram/sender.py` sends with rate limit and retries), BS-28 (end-to-end test `tests/test_end_to_end.py`, CI in `.github/workflows/ci.yml`), BS-33 (preparation for many cities: alphabetical city picker, shared provider helpers in `providers/common.py`), BS-34 (Lviv, `providers/loe.py`, migration 0005), BS-35 (Odesa and the shared DTEK provider, `providers/dtek.py`, migration 0006), BS-39 (Zhytomyr, `providers/ztoe.py`, migration 0007), BS-40 (Rivne, `providers/roe.py`, migration 0008), BS-42 (Cherkasy, `providers/cherkasyoe.py`, migration 0009). Next: epic BS-32, one ticket per oblast centre (BS-34…BS-54); BS-29 (deploy) is postponed by the owner. The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
 - `uv run bot`: run the bot (console script `bot = "bot:main"`): refreshes schedules of active cities every `FETCH_INTERVAL_SECONDS` and alerts `ADMIN_IDS`, sends queued notifications, and runs Telegram polling, all in one process; stops on SIGTERM/SIGINT
@@ -73,7 +73,9 @@ Owner's decision (2026-12-07): use only openly available sources. The bot identi
 | Київ, Дніпро, Краматорськ | ДТЕК КЕМ, ДнЕМ, ДЕМ | dtek-*.com.ua/ua/shutdowns | Incapsula challenge |
 | Житомир | Житомиробленерго | ztoe.com.ua/unhooking-search.php, HTML table coloured by half-hour | done (`ztoe`) |
 | Рівне | Рівнеобленерго | roe.vsei.ua/disconnections, HTML table with ranges | done (`roe`) |
-| Суми, Черкаси, Кропивницький | обленерго | own sites | open, format not studied |
+| Черкаси | Черкасиобленерго | cherkasyoblenergo.com/media, news posts with text | done (`cherkasyoe`) |
+| Кропивницький | Кіровоградобленерго | public Telegram channel t.me/s/SvitloKropyvnytskyiMisto (the site has only volume forecasts) | BS-43 |
+| Суми | Сумиобленерго | soe.com.ua, Next.js | 403 since 2026-12-07 evening |
 | Івано-Франківськ, Луцьк, Ужгород, Чернівці, Вінниця, Харків, Миколаїв | обленерго | own sites | 403 |
 | Чернігів, Полтава, Херсон, Запоріжжя | обленерго | own sites | timeout |
 | Тернопіль | Тернопільобленерго | the owner will provide | BS-31 |
@@ -93,6 +95,10 @@ Owner's decision (2026-12-07): use only openly available sources. The bot identi
 ## Rivne source (observed 2026-12-07)
 
 `https://www.roe.vsei.ua/disconnections` (WordPress, about 180 KB). The table «Графік погодинних відключень (ГПВ)» has a row `Підчерга | 1.1 | … | 6.2`, then one row per date (`07.12.2026`, today and tomorrow) with cells listing `12:00 - 16:00` ranges separated by `<br>`. End of day is written `23:59` and read as 24:00. Below the table: `Оновлено: 07.12.2026 22:00`. The same table covers the city and the oblast. An empty cell has not been seen and is a `ParseError` for now.
+
+## Cherkasy source (observed 2026-12-07)
+
+News list `https://www.cherkasyoblenergo.com/media?lang=uk`, newest first. Schedules are posts titled `Графік погодинних відключень (ГПВ) на 8 грудня` or, after a change, `Оновлено графік … на 7 грудня` (slugs get `-1`, `-2`, …). The provider takes the newest post per date. A post has `div.post-meta-date` (`07.12.2026 21:26`, the year comes from it) and `div.post-article-body` with one `<p>` per sub-queue: `1.1&nbsp;06:00 - 08:00, 11:00 - 14:00`. The digits are split across `<span>`s, so the paragraph text is joined without a separator. Industrial limits (ГОП) are separate posts and ignored.
 
 ## Lviv source (observed 2026-12-07)
 
