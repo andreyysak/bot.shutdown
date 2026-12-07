@@ -10,10 +10,10 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`). The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`), BS-22 (change notifications: `services/notifications.py` enqueues on refresh events, `telegram/sender.py` sends with rate limit and retries). The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
-- `uv run bot`: run the bot (console script `bot = "bot:main"`): refreshes schedules of active cities every `FETCH_INTERVAL_SECONDS` and alerts `ADMIN_IDS`, plus Telegram polling, in one process; stops on SIGTERM/SIGINT
+- `uv run bot`: run the bot (console script `bot = "bot:main"`): refreshes schedules of active cities every `FETCH_INTERVAL_SECONDS` and alerts `ADMIN_IDS`, sends queued notifications, and runs Telegram polling, all in one process; stops on SIGTERM/SIGINT
 - `uv run alembic upgrade head`: apply migrations; `uv run alembic revision --autogenerate --rev-id NNNN -m "..."` after model changes
 - `uv run ruff check` / `uv run ruff format`: lint / format
 - `uv run mypy src`: type check (strict)
@@ -53,7 +53,7 @@ Invariants:
 - Adding a city needs a provider module and a data migration, with no changes in `domain/`, `services/` or `telegram/`.
 - A user can hold several subscriptions, because one building can belong to several sub-queues.
 - Intervals are minutes 0–1440 in the city's timezone (`Europe/Kyiv`); timestamps are UTC.
-- Notifications are deduplicated by a database key so restarts do not resend them.
+- Notifications are deduplicated by a database key so restarts do not resend them. An unsent notification for the same subscription and date is replaced by the newer one ("Було" stays what the user last saw); past dates are skipped.
 
 ## Khmelnytskyi source (observed 2026-11-30, 2026-12-07)
 

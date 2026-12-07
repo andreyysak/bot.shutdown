@@ -9,9 +9,11 @@ from pydantic import ValidationError
 from bot.config import Settings
 from bot.db.engine import check_connection, create_engine, create_session_factory
 from bot.log import setup_logging
+from bot.services.notifications import enqueue_schedule_events
 from bot.services.refresh import ScheduleRefresher
 from bot.telegram.admin import TelegramAdminNotifier
 from bot.telegram.app import create_bot, create_dispatcher, set_commands
+from bot.telegram.sender import NotificationSender
 
 logger = logging.getLogger(__name__)
 
@@ -43,12 +45,15 @@ async def run(settings: Settings) -> None:
         TelegramAdminNotifier(bot, settings.admin_ids),
         interval=settings.fetch_interval_seconds,
         alert_after_failures=settings.alert_after_failures,
+        on_events=enqueue_schedule_events,
       )
+      sender = NotificationSender(session_factory, bot)
       await set_commands(bot)
       await bot.delete_webhook()
 
       async with asyncio.TaskGroup() as group:
         group.create_task(refresher.run(stop), name='refresh')
+        group.create_task(sender.run(stop), name='notifications')
         polling = group.create_task(
           dispatcher.start_polling(
             bot,

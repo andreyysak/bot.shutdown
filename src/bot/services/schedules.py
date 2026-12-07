@@ -29,6 +29,10 @@ class ScheduleChanged:
   version: int
   is_new_date: bool
   changes: dict[str, QueueDiff]
+  # Інтервали попередньої версії по підчергах (для «Було → Стало»); None для нової дати
+  previous: dict[str, list[Interval]] | None = None
+  # Інтервали нової версії по підчергах
+  current: dict[str, list[Interval]] | None = None
 
   @property
   def queue_codes(self) -> list[str]:
@@ -102,6 +106,8 @@ async def store_schedules(
           version=stored.version,
           is_new_date=latest is None,
           changes=changes,
+          previous=previous,
+          current={code: sorted(intervals) for code, intervals in day.queues.items()},
         )
       )
   return events

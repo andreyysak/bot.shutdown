@@ -25,7 +25,7 @@ MAX_ERROR_LENGTH = 2000
 
 # Обробник подій змін. Викликається в тій самій транзакції, що й збереження версії,
 # тож події не губляться і не дублюються після рестарту.
-EventHandler = Callable[[AsyncSession, list[ScheduleChanged]], Awaitable[None]]
+EventHandler = Callable[[AsyncSession, list[ScheduleChanged]], Awaitable[object]]
 
 
 class AdminNotifier(Protocol):

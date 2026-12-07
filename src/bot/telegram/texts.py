@@ -1,5 +1,6 @@
 """Усі тексти бота. Повідомлення надсилаються з parse_mode=HTML, тож дані користувача екрануємо."""
 
+import datetime as dt
 from html import escape
 
 BUTTON_MY_SCHEDULE = '💡 Мій графік'
@@ -189,3 +190,18 @@ BUTTON_TODAY = '📅 Сьогодні'
 BUTTON_TOMORROW = '📅 Завтра'
 BUTTON_REFRESH = '🔄 Оновити'
 UP_TO_DATE = '✅ Графік актуальний'
+
+
+# Сповіщення про графік
+
+
+def _when(date: dt.date, today: dt.date) -> str:
+  return {0: 'сьогодні', 1: 'завтра'}.get((date - today).days, f'{date:%d.%m}')
+
+
+def schedule_published(date: dt.date, today: dt.date) -> str:
+  return f'📢 <b>Опубліковано графік на {_when(date, today)}</b>'
+
+
+def schedule_changed(date: dt.date, today: dt.date) -> str:
+  return f'🔔 <b>Графік на {_when(date, today)} змінено</b>'

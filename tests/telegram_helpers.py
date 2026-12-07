@@ -37,6 +37,8 @@ class FakeSession(BaseSession):
     self.requests: list[TelegramMethod[Any]] = []
     # Якщо задано, редагування повідомлення завершується TelegramBadRequest з цим текстом
     self.edit_error: str | None = None
+    # Якщо задано, наступні SendMessage завершуються цими помилками по черзі
+    self.send_errors: list[Exception] = []
 
   async def make_request(
     self,
@@ -50,6 +52,8 @@ class FakeSession(BaseSession):
     if isinstance(method, GetMe):
       return BOT_USER
     if isinstance(method, SendMessage):
+      if self.send_errors:
+        raise self.send_errors.pop(0)
       return Message(
         message_id=next(_ids),
         date=NOW,

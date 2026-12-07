@@ -45,6 +45,7 @@ class FetchStatus(StrEnum):
 
 class NotificationKind(StrEnum):
   SCHEDULE_CHANGED = 'schedule_changed'
+  SCHEDULE_PUBLISHED = 'schedule_published'
   REMINDER = 'reminder'
 
 
@@ -52,6 +53,8 @@ class NotificationStatus(StrEnum):
   PENDING = 'pending'
   SENT = 'sent'
   FAILED = 'failed'
+  # Не надіслано свідомо: дата минула, є новіша версія, сповіщення вимкнено тощо
+  SKIPPED = 'skipped'
 
 
 class City(Base):
@@ -191,5 +194,8 @@ class Notification(Base):
     _str_enum(NotificationStatus), default=NotificationStatus.PENDING
   )
   payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+  attempts: Mapped[int] = mapped_column(SmallInteger, server_default='0')
   created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
   sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+  subscription: Mapped[Subscription] = relationship(lazy='raise')
