@@ -10,7 +10,7 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`), BS-22 (change notifications: `services/notifications.py` enqueues on refresh events, `telegram/sender.py` sends with rate limit and retries), BS-28 (end-to-end test `tests/test_end_to_end.py`, CI in `.github/workflows/ci.yml`). The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`), BS-22 (change notifications: `services/notifications.py` enqueues on refresh events, `telegram/sender.py` sends with rate limit and retries), BS-28 (end-to-end test `tests/test_end_to_end.py`, CI in `.github/workflows/ci.yml`), BS-33 (preparation for many cities: alphabetical city picker, shared provider helpers in `providers/common.py`). Next: epic BS-32, one ticket per oblast centre (BS-34…BS-54); BS-29 (deploy) is postponed by the owner. The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
 - `uv run bot`: run the bot (console script `bot = "bot:main"`): refreshes schedules of active cities every `FETCH_INTERVAL_SECONDS` and alerts `ADMIN_IDS`, sends queued notifications, and runs Telegram polling, all in one process; stops on SIGTERM/SIGINT
@@ -38,7 +38,7 @@ Deployment constraint: **no Docker**. The bot runs on a weak server shared with 
 
 Package `src/bot/`:
 
-- `providers/`: one module per data source, selected by `cities.provider_key`. Subclasses `ScheduleProvider` (`base.py`), sets `key`, decorates with `@register`, implements `fetch()` and optionally the `AddressLookup` methods. `registry.py` imports every module of the package automatically; the core uses only `base` and `registry`, and a test enforces it.
+- `providers/`: one module per data source, selected by `cities.provider_key`. Subclasses `ScheduleProvider` (`base.py`), sets `key`, decorates with `@register`, implements `fetch()` and optionally the `AddressLookup` methods. Use `common.py` for HTTP (`fetch_text`, `fetch_json`: retries, User-Agent, 4xx as `FetchError`), `normalize`, `parse_time_ranges` ("з 08:00 до 12:00", "08:00-12:00", leftover digits raise `ParseError`), `merge_intervals`, `MONTHS`, `guess_year`. `registry.py` imports every module of the package automatically; the core uses only `base` and `registry`, and a test enforces it.
 - `domain/`: schedules, intervals, diffing. No aiogram or database imports.
 - `db/`: models (`models.py`), `UtcDateTime` and naming convention (`base.py`), repositories (`repositories/`, plain async functions taking an `AsyncSession`; the caller owns the transaction).
 - `services/`: schedule refresh, notifications, power monitoring.
@@ -54,6 +54,25 @@ Invariants:
 - A user can hold several subscriptions, because one building can belong to several sub-queues.
 - Intervals are minutes 0–1440 in the city's timezone (`Europe/Kyiv`); timestamps are UTC.
 - Notifications are deduplicated by a database key so restarts do not resend them. An unsent notification for the same subscription and date is replaced by the newer one ("Було" stays what the user last saw); past dates are skipped.
+
+## Adding a city
+
+1. `providers/<key>.py` with fixtures of real responses in `tests/fixtures/<key>/` and parser tests (including an image-only or blocked response, which must raise, never mean "no outages").
+2. A data migration inserting the city (`slug`, Ukrainian `name`, `provider_key`, `Europe/Kyiv`) and its sub-queue codes; downgrade deletes them. Copy `0002_seed_khmelnytskyi.py`.
+3. A row in the sources table below and a section with what the source looks like.
+
+## Sources (checked 2026-12-07 from the developer's network)
+
+| City | Company | Source | Status |
+| --- | --- | --- | --- |
+| Хмельницький | Хмельницькобленерго | hoe.com.ua, HTML posts | done (`hoe`) |
+| Львів | Львівобленерго | api.loe.lviv.ua/api/menus?type=photo-grafic, JSON with HTML text | open |
+| Одеса | ДТЕК ОЕМ | dtek-oem.com.ua/ua/shutdowns, `DisconSchedule.fact` JSON in page | open, Incapsula |
+| Київ, Дніпро, Краматорськ | ДТЕК КЕМ, ДнЕМ, ДЕМ | dtek-*.com.ua/ua/shutdowns | Incapsula challenge |
+| Житомир, Рівне, Суми, Черкаси, Кропивницький | обленерго | own sites | open, format not studied |
+| Івано-Франківськ, Луцьк, Ужгород, Чернівці, Вінниця, Харків, Миколаїв | обленерго | own sites | 403 |
+| Чернігів, Полтава, Херсон, Запоріжжя | обленерго | own sites | timeout |
+| Тернопіль | Тернопільобленерго | the owner will provide | BS-31 |
 
 ## Khmelnytskyi source (observed 2026-11-30, 2026-12-07)
 

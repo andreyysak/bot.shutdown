@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from bot.domain.schedule import DaySchedule, Interval
-from bot.providers import hoe, registry
+from bot.providers import common, hoe, registry
 from bot.providers.base import FetchError, ParseError
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 'hoe'
@@ -216,7 +216,7 @@ def site(pages: dict[str, str | int]) -> Handler:
 
 @pytest.fixture(autouse=True)
 def no_retry_delay(monkeypatch: pytest.MonkeyPatch) -> None:
-  monkeypatch.setattr(hoe, 'RETRY_DELAY_SECONDS', 0)
+  monkeypatch.setattr(common, 'RETRY_DELAY_SECONDS', 0)
 
 
 def test_provider_is_registered() -> None:

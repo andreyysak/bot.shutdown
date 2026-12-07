@@ -13,7 +13,6 @@
 з непередбачуваним slug, тому його шукаємо у стрічці новин компанії.
 """
 
-import asyncio
 import datetime as dt
 import logging
 import re
@@ -26,6 +25,14 @@ from selectolax.lexbor import LexborHTMLParser
 
 from bot.domain.schedule import MINUTES_IN_DAY, DaySchedule, Interval
 from bot.providers.base import FetchError, ParseError, ScheduleProvider
+from bot.providers.common import (
+  MONTHS,
+  fetch_text,
+  guess_year,
+  merge_intervals,
+  normalize,
+  to_minute,
+)
 from bot.providers.registry import register
 
 logger = logging.getLogger(__name__)
@@ -37,26 +44,8 @@ TIMEZONE = ZoneInfo('Europe/Kyiv')
 
 QUEUE_CODES = frozenset(f'{group}.{sub}' for group in range(1, 7) for sub in (1, 2))
 
-USER_AGENT = 'Mozilla/5.0 (compatible; shutdown-bot/0.1; power outage schedule notifier)'
-TIMEOUT = httpx.Timeout(20.0, connect=10.0)
-ATTEMPTS = 3
-RETRY_DELAY_SECONDS = 2.0
 MAX_POSTS = 4
 
-MONTHS = {
-  'січня': 1,
-  'лютого': 2,
-  'березня': 3,
-  'квітня': 4,
-  'травня': 5,
-  'червня': 6,
-  'липня': 7,
-  'серпня': 8,
-  'вересня': 9,
-  'жовтня': 10,
-  'листопада': 11,
-  'грудня': 12,
-}
 # Транслітерація місяців у slug постів: prognoz-gpv-na-7-grudnja
 MONTH_SLUGS = {
   'sichnja': 1,
@@ -72,10 +61,6 @@ MONTH_SLUGS = {
   'listopada': 11,
   'grudnja': 12,
 }
-
-DASHES = '‐‑‒–—―−'
-_DASH_RE = re.compile(f'[{DASHES}]')
-_SPACE_RE = re.compile(r'[ \t   ]+')
 
 _NUMERIC_DATE_RE = re.compile(r'\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b')
 _TEXT_DATE_RE = re.compile(r'\b(\d{1,2})\s+(' + '|'.join(MONTHS) + r')\b', re.IGNORECASE)
@@ -104,17 +89,6 @@ class _DayState:
   blocks: int = 0
 
 
-def _normalize(text: str) -> str:
-  return _SPACE_RE.sub(' ', _DASH_RE.sub('-', text)).strip()
-
-
-def _to_minute(hours: str, minutes: str, line: str) -> int:
-  h, m = int(hours), int(minutes)
-  if not (0 <= h <= 24 and 0 <= m < 60) or (h == 24 and m != 0):
-    raise ParseError(f'Некоректний час у рядку: {line!r}')
-  return h * 60 + m
-
-
 def _parse_ranges(ranges: str, line: str) -> list[Interval]:
   ranges = ranges.strip().rstrip('.').strip()
   if not ranges:
@@ -124,8 +98,8 @@ def _parse_ranges(ranges: str, line: str) -> list[Interval]:
     match = _RANGE_RE.match(part.strip())
     if match is None:
       raise ParseError(f'Не вдалося розібрати години у рядку: {line!r}')
-    start = _to_minute(match[1], match[2], line)
-    end = _to_minute(match[3], match[4], line)
+    start = to_minute(match[1], match[2], line)
+    end = to_minute(match[3], match[4], line)
     if not 0 <= start < end <= MINUTES_IN_DAY:
       raise ParseError(f'Некоректний інтервал у рядку: {line!r}')
     intervals.append(Interval(start, end))
@@ -137,19 +111,6 @@ def _parse_ranges(ranges: str, line: str) -> list[Interval]:
   return intervals
 
 
-def _guess_year(day: int, month: int, today: dt.date) -> dt.date:
-  """Дата без року: беремо найближчу до сьогодні (на межі грудня й січня)."""
-  candidates = []
-  for year in (today.year - 1, today.year, today.year + 1):
-    try:
-      candidates.append(dt.date(year, month, day))
-    except ValueError:
-      continue
-  if not candidates:
-    raise ParseError(f'Некоректна дата: {day}.{month}')
-  return min(candidates, key=lambda candidate: abs((candidate - today).days))
-
-
 def _find_date(text: str, today: dt.date) -> dt.date | None:
   numeric = _NUMERIC_DATE_RE.search(text)
   if numeric is not None:
@@ -159,7 +120,7 @@ def _find_date(text: str, today: dt.date) -> dt.date | None:
       raise ParseError(f'Некоректна дата: {numeric[0]}') from error
   textual = _TEXT_DATE_RE.search(text)
   if textual is not None:
-    return _guess_year(int(textual[1]), MONTHS[textual[2].lower()], today)
+    return guess_year(int(textual[1]), MONTHS[textual[2].lower()], today)
   return None
 
 
@@ -168,7 +129,7 @@ def _block_lines(fragment_html: str) -> list[str]:
   html = re.sub(r'<br\s*/?>', '\n', fragment_html, flags=re.IGNORECASE)
   html = re.sub(r'</(p|div|li|h\d)>', '\n', html, flags=re.IGNORECASE)
   text = LexborHTMLParser(f'<div>{html}</div>').text(separator='')
-  return [line for line in (_normalize(raw) for raw in text.splitlines()) if line]
+  return [line for line in (normalize(raw) for raw in text.splitlines()) if line]
 
 
 def _parse_block(lines: list[str], today: dt.date) -> _Block | None:
@@ -206,18 +167,6 @@ def _parse_block(lines: list[str], today: dt.date) -> _Block | None:
   return _Block(date, additional, queues, text)
 
 
-def _merge(base: list[Interval], extra: list[Interval]) -> list[Interval]:
-  """Об'єднує інтервали, зливаючи ті, що перетинаються або стикаються."""
-  merged: list[Interval] = []
-  for interval in sorted([*base, *extra]):
-    if merged and interval.start_minute <= merged[-1].end_minute:
-      last = merged[-1]
-      merged[-1] = Interval(last.start_minute, max(last.end_minute, interval.end_minute))
-    else:
-      merged.append(interval)
-  return merged
-
-
 def _parse(html: str, source_url: str, today: dt.date) -> list[tuple[DaySchedule, int]]:
   """Графіки сторінки разом з кількістю блоків (оновлень) для кожної дати."""
   post = LexborHTMLParser(html).css_first('div.post')
@@ -237,7 +186,7 @@ def _parse(html: str, source_url: str, today: dt.date) -> list[tuple[DaySchedule
       if state is None:
         raise ParseError(f'Додаткові години на {block.date} без основного графіка')
       for code, intervals in block.queues.items():
-        state.queues[code] = _merge(state.queues[code], intervals)
+        state.queues[code] = merge_intervals([*state.queues[code], *intervals])
     else:
       state = days[block.date] = _DayState(
         queues=dict(block.queues),
@@ -276,7 +225,7 @@ def find_schedule_posts(html: str, today: dt.date) -> list[str]:
     if match is None or match[2] not in MONTH_SLUGS:
       continue
     try:
-      date = _guess_year(int(match[1]), MONTH_SLUGS[match[2]], today)
+      date = guess_year(int(match[1]), MONTH_SLUGS[match[2]], today)
     except ParseError:
       continue
     url = httpx.URL(BASE_URL).join(href)
@@ -320,20 +269,4 @@ class HoeProvider(ScheduleProvider):
     return _pick_freshest(parsed)
 
   async def _get(self, url: str) -> str:
-    last_error: Exception | None = None
-    for attempt in range(1, ATTEMPTS + 1):
-      try:
-        response = await self.http.get(
-          url, headers={'User-Agent': USER_AGENT}, timeout=TIMEOUT, follow_redirects=True
-        )
-        if response.status_code < 500:
-          response.raise_for_status()
-          return response.text
-        last_error = FetchError(f'HTTP {response.status_code} для {url}')
-      except httpx.HTTPStatusError as error:
-        raise FetchError(f'HTTP {error.response.status_code} для {url}') from error
-      except httpx.TransportError as error:
-        last_error = error
-      if attempt < ATTEMPTS:
-        await asyncio.sleep(RETRY_DELAY_SECONDS * attempt)
-    raise FetchError(f'Не вдалося завантажити {url}: {last_error}') from last_error
+    return await fetch_text(self.http, url)

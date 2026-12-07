@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from bot.db.models import City, FetchLog, Queue, Schedule, User
 from bot.db.repositories import subscriptions, users
-from bot.providers import hoe
+from bot.providers import common, hoe
 from bot.services.notifications import enqueue_schedule_events
 from bot.services.refresh import CityRef, ScheduleRefresher
 from bot.telegram.sender import NotificationSender
@@ -74,7 +74,7 @@ async def world(
 ) -> AsyncIterator[
   tuple[async_sessionmaker[AsyncSession], CityRef, FakeSession, NotificationSender]
 ]:
-  monkeypatch.setattr(hoe, 'RETRY_DELAY_SECONDS', 0)
+  monkeypatch.setattr(common, 'RETRY_DELAY_SECONDS', 0)
   monkeypatch.setattr(hoe.HoeProvider, 'today', lambda self: TODAY)
   factory = async_sessionmaker(engine, expire_on_commit=False)
   dates = [TODAY, TODAY + dt.timedelta(days=1)]

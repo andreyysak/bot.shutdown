@@ -185,7 +185,7 @@ async def test_new_city_appears_and_inactive_is_hidden(
     session.add(hidden)
 
   await dispatcher.feed_update(bot, message_update(USER, '/start'))
-  assert button_texts(last_markup(fake)) == [['Тернопіль'], ['Хмельницький']]
+  assert button_texts(last_markup(fake)) == [['Тернопіль', 'Хмельницький']]
 
   # Місто без провайдера: сітка без кнопки «Не знаю свою чергу»
   await click(dispatcher, bot, fake, 'Тернопіль')

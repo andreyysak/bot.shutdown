@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable, Sequence
 from itertools import groupby
 
@@ -54,22 +55,43 @@ class BackCallback(CallbackData, prefix='back'):
 ADD_LOCATION = 'add_location'
 
 
+UKRAINIAN_ALPHABET = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя'-"
+CITY_COLUMNS = 2
+
+
+def alphabetical_key(name: str) -> list[int]:
+  """Порядок української абетки (звичайне сортування ставить «І» перед «А»)."""
+  order = {letter: index for index, letter in enumerate(UKRAINIAN_ALPHABET)}
+  return [order.get(letter, len(order) + ord(letter)) for letter in name.lower().replace('’', "'")]
+
+
+def natural_key(code: str) -> list[tuple[int, str]]:
+  """«2.1» перед «10.1»: числові частини порівнюються як числа."""
+  return [(int(part), '') if part.isdigit() else (0, part) for part in re.split(r'(\d+)', code)]
+
+
 def cities(items: Sequence[City]) -> InlineKeyboardMarkup:
-  return InlineKeyboardMarkup(
-    inline_keyboard=[
-      [InlineKeyboardButton(text=city.name, callback_data=CityCallback(city_id=city.id).pack())]
-      for city in items
-    ]
-  )
+  buttons = [
+    InlineKeyboardButton(text=city.name, callback_data=CityCallback(city_id=city.id).pack())
+    for city in sorted(items, key=lambda city: alphabetical_key(city.name))
+  ]
+  rows = [buttons[i : i + CITY_COLUMNS] for i in range(0, len(buttons), CITY_COLUMNS)]
+  return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def _queue_rows(
   items: Sequence[Queue], data: Callable[[Queue], str]
 ) -> list[list[InlineKeyboardButton]]:
-  # Підчерги однієї черги в одному рядку: 1.1 1.2 / 2.1 2.2 / ...
+  # Підчерги однієї черги в одному рядку: 1.1 1.2 / 2.1 2.2 / ...; коди без крапки по 4 в ряд
+  ordered = sorted(items, key=lambda queue: natural_key(queue.code))
+  if not all('.' in queue.code for queue in ordered):
+    return [
+      [InlineKeyboardButton(text=q.code, callback_data=data(q)) for q in ordered[i : i + 4]]
+      for i in range(0, len(ordered), 4)
+    ]
   return [
     [InlineKeyboardButton(text=queue.code, callback_data=data(queue)) for queue in group]
-    for _, group in groupby(items, key=lambda queue: queue.code.split('.')[0])
+    for _, group in groupby(ordered, key=lambda queue: queue.code.split('.')[0])
   ]
 
 
