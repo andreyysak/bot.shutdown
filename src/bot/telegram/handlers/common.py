@@ -56,7 +56,6 @@ def create_fallback_router() -> Router:
   for trigger in (
     Command('schedule'),
     F.text == texts.BUTTON_MY_SCHEDULE,
-    F.text == texts.BUTTON_SETTINGS,
   ):
     router.message.register(coming_soon, trigger)
   router.message.register(unknown, StateFilter(None))

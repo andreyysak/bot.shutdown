@@ -73,3 +73,14 @@ async def find_subscription(
   return await session.scalar(
     select(Subscription).where(Subscription.user_id == user_id, Subscription.queue_id == queue_id)
   )
+
+
+async def get_user_subscription(
+  session: AsyncSession, user_id: int, subscription_id: int
+) -> Subscription | None:
+  """Підписка разом з підчергою та містом, лише якщо вона належить користувачу."""
+  return await session.scalar(
+    select(Subscription)
+    .where(Subscription.id == subscription_id, Subscription.user_id == user_id)
+    .options(joinedload(Subscription.queue).joinedload(Queue.city))
+  )

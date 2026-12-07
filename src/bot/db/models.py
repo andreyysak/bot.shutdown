@@ -90,6 +90,8 @@ class User(Base):
   username: Mapped[str | None] = mapped_column(String(64))
   first_name: Mapped[str | None] = mapped_column(String(255))
   is_bot_blocked: Mapped[bool] = mapped_column(Boolean, server_default=false())
+  # Нічні повідомлення (23:00–07:00 за часом міста) надходять без звуку
+  quiet_hours: Mapped[bool] = mapped_column(Boolean, server_default=true())
   created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
 
   subscriptions: Mapped[list['Subscription']] = relationship(

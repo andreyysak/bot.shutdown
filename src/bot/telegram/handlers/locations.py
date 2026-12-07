@@ -1,10 +1,10 @@
 """Додавання локації: місто → підчерга → назва → графік на сьогодні."""
 
 from aiogram import F, Router
-from aiogram.filters import Command, StateFilter
+from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import Queue, User
@@ -13,6 +13,7 @@ from bot.providers import registry
 from bot.services.views import city_today, get_queue_day
 from bot.telegram import keyboards, texts
 from bot.telegram.keyboards import BackCallback, CityCallback, LabelCallback, QueueCallback
+from bot.telegram.replies import alert, reply
 from bot.telegram.schedule_view import queue_day_text
 
 
@@ -20,40 +21,18 @@ class AddLocation(StatesGroup):
   label = State()
 
 
-async def _reply(
-  target: Message | CallbackQuery, text: str, markup: InlineKeyboardMarkup | None = None
-) -> None:
-  """Крок діалогу: у callback редагуємо те саме повідомлення, на текст відповідаємо новим."""
-  if isinstance(target, Message):
-    await target.answer(text, reply_markup=markup)
-    return
-  if isinstance(target.message, Message):
-    await target.message.edit_text(text, reply_markup=markup)
-  elif target.bot is not None:
-    # Повідомлення застаре для редагування (старше 48 годин): надсилаємо нове
-    await target.bot.send_message(target.from_user.id, text, reply_markup=markup)
-  await target.answer()
-
-
-async def _alert(target: Message | CallbackQuery, text: str) -> None:
-  if isinstance(target, CallbackQuery):
-    await target.answer(text, show_alert=True)
-  else:
-    await target.answer(text)
-
-
 async def show_cities(
   target: Message | CallbackQuery, session: AsyncSession, user: User, state: FSMContext
 ) -> None:
   await state.clear()
   if await subscriptions.count_user_subscriptions(session, user.id) >= texts.MAX_SUBSCRIPTIONS:
-    await _alert(target, texts.TOO_MANY_SUBSCRIPTIONS)
+    await alert(target, texts.TOO_MANY_SUBSCRIPTIONS)
     return
   active = await cities.list_active_cities(session)
   if not active:
-    await _alert(target, texts.NO_CITIES)
+    await alert(target, texts.NO_CITIES)
     return
-  await _reply(target, texts.CHOOSE_CITY, keyboards.cities(active))
+  await reply(target, texts.CHOOSE_CITY, keyboards.cities(active))
 
 
 async def _show_queues(
@@ -69,7 +48,7 @@ async def _show_queues(
   except registry.UnknownProviderError:
     lookup_url = None
   markup = keyboards.queues(await cities.list_queues(session, city.id), city.id, lookup_url)
-  await _reply(target, texts.choose_queue(city.name), markup)
+  await reply(target, texts.choose_queue(city.name), markup)
 
 
 async def on_add_location(
@@ -100,7 +79,7 @@ async def on_queue(
     return
   await state.set_state(AddLocation.label)
   await state.update_data(queue_id=queue.id)
-  await _reply(
+  await reply(
     query,
     texts.choose_label(queue.city.name, queue.code),
     keyboards.labels(queue.id, queue.city_id),
@@ -131,7 +110,7 @@ async def _save(
   await state.clear()
   queue = await _active_queue(session, queue_id)
   if queue is None:
-    await _alert(target, texts.QUEUE_UNAVAILABLE)
+    await alert(target, texts.QUEUE_UNAVAILABLE)
     return
 
   existing = await subscriptions.find_subscription(session, user.id, queue.id)
@@ -146,7 +125,7 @@ async def _save(
 
   today = city_today(queue.city)
   day = await get_queue_day(session, queue.city_id, queue.id, today)
-  await _reply(target, f'{header}\n\n{queue_day_text(day, today, queue.code, label)}')
+  await reply(target, f'{header}\n\n{queue_day_text(day, today, queue.code, label)}')
 
 
 async def on_label_button(
@@ -179,22 +158,8 @@ async def on_label_other(message: Message) -> None:
   await message.answer(texts.LABEL_EXPECTED)
 
 
-async def my_locations(
-  message: Message, session: AsyncSession, user: User, state: FSMContext
-) -> None:
-  await state.clear()
-  items = await subscriptions.list_user_subscriptions(session, user.id)
-  if not items:
-    await message.answer(texts.NO_LOCATIONS, reply_markup=keyboards.add_location())
-    return
-  text = texts.locations_list([(s.label, s.queue.city.name, s.queue.code) for s in items])
-  await message.answer(text, reply_markup=keyboards.add_location())
-
-
 def create_router() -> Router:
   router = Router(name='locations')
-  router.message.register(my_locations, F.text == texts.BUTTON_MY_LOCATIONS)
-  router.message.register(my_locations, Command('locations'))
   router.callback_query.register(on_add_location, F.data == keyboards.ADD_LOCATION)
   router.callback_query.register(on_city, CityCallback.filter())
   router.callback_query.register(on_queue, QueueCallback.filter())

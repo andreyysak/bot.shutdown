@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import groupby
 
 from aiogram.filters.callback_data import CallbackData
@@ -9,7 +9,7 @@ from aiogram.types import (
   ReplyKeyboardMarkup,
 )
 
-from bot.db.models import City, Queue
+from bot.db.models import City, Queue, Subscription
 from bot.telegram import texts
 
 
@@ -63,15 +63,18 @@ def cities(items: Sequence[City]) -> InlineKeyboardMarkup:
   )
 
 
-def queues(items: Sequence[Queue], city_id: int, lookup_url: str | None) -> InlineKeyboardMarkup:
+def _queue_rows(
+  items: Sequence[Queue], data: Callable[[Queue], str]
+) -> list[list[InlineKeyboardButton]]:
   # Підчерги однієї черги в одному рядку: 1.1 1.2 / 2.1 2.2 / ...
-  rows = [
-    [
-      InlineKeyboardButton(text=queue.code, callback_data=QueueCallback(queue_id=queue.id).pack())
-      for queue in group
-    ]
+  return [
+    [InlineKeyboardButton(text=queue.code, callback_data=data(queue)) for queue in group]
     for _, group in groupby(items, key=lambda queue: queue.code.split('.')[0])
   ]
+
+
+def queues(items: Sequence[Queue], city_id: int, lookup_url: str | None) -> InlineKeyboardMarkup:
+  rows = _queue_rows(items, lambda queue: QueueCallback(queue_id=queue.id).pack())
   if lookup_url:
     rows.append([InlineKeyboardButton(text=texts.BUTTON_UNKNOWN_QUEUE, url=lookup_url)])
   rows.append(
@@ -107,5 +110,91 @@ def add_location() -> InlineKeyboardMarkup:
   return InlineKeyboardMarkup(
     inline_keyboard=[
       [InlineKeyboardButton(text=texts.BUTTON_ADD_LOCATION, callback_data=ADD_LOCATION)]
+    ]
+  )
+
+
+class LocationCallback(CallbackData, prefix='loc'):
+  action: str
+  sub_id: int = 0
+  value: int = 0
+
+
+class SettingsCallback(CallbackData, prefix='settings'):
+  action: str
+
+
+def _loc(text: str, action: str, sub_id: int = 0, value: int = 0) -> InlineKeyboardButton:
+  data = LocationCallback(action=action, sub_id=sub_id, value=value).pack()
+  return InlineKeyboardButton(text=text, callback_data=data)
+
+
+def _settings(text: str, action: str) -> InlineKeyboardButton:
+  return InlineKeyboardButton(text=text, callback_data=SettingsCallback(action=action).pack())
+
+
+def locations(items: Sequence[Subscription], can_add: bool) -> InlineKeyboardMarkup:
+  rows = [
+    [_loc(f'📍 {item.label or "Без назви"} · {item.queue.code}', 'open', item.id)] for item in items
+  ]
+  if can_add:
+    rows.append([InlineKeyboardButton(text=texts.BUTTON_ADD_LOCATION, callback_data=ADD_LOCATION)])
+  return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def location_card(item: Subscription) -> InlineKeyboardMarkup:
+  return InlineKeyboardMarkup(
+    inline_keyboard=[
+      [
+        _loc(texts.button_notify(item.notify_changes), 'notify', item.id),
+        _loc(texts.button_reminder(item.remind_minutes), 'remind', item.id),
+      ],
+      [
+        _loc(texts.BUTTON_RENAME, 'rename', item.id),
+        _loc(texts.BUTTON_CHANGE_QUEUE, 'queue', item.id),
+      ],
+      [_loc(texts.BUTTON_DELETE, 'delete', item.id)],
+      [_loc(texts.BUTTON_TO_LIST, 'list')],
+    ]
+  )
+
+
+def change_queue(item: Subscription, items: Sequence[Queue]) -> InlineKeyboardMarkup:
+  rows = _queue_rows(
+    [queue for queue in items if queue.id != item.queue_id],
+    lambda queue: LocationCallback(action='setq', sub_id=item.id, value=queue.id).pack(),
+  )
+  rows.append([_loc(texts.BUTTON_BACK, 'open', item.id)])
+  return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def confirm_delete_location(item: Subscription) -> InlineKeyboardMarkup:
+  return InlineKeyboardMarkup(
+    inline_keyboard=[
+      [
+        _loc(texts.BUTTON_CONFIRM_DELETE, 'delete_ok', item.id),
+        _loc(texts.BUTTON_KEEP, 'open', item.id),
+      ]
+    ]
+  )
+
+
+def settings(quiet_hours: bool) -> InlineKeyboardMarkup:
+  return InlineKeyboardMarkup(
+    inline_keyboard=[
+      [_settings(texts.button_quiet_hours(quiet_hours), 'quiet')],
+      [_loc(texts.BUTTON_LOCATIONS, 'list')],
+      [_settings(texts.BUTTON_DELETE_ME, 'delete_me')],
+    ]
+  )
+
+
+def confirm_delete_me() -> InlineKeyboardMarkup:
+  return InlineKeyboardMarkup(
+    inline_keyboard=[
+      [
+        _settings(texts.BUTTON_CONFIRM_DELETE_ME, 'delete_me_ok'),
+        _settings(texts.BUTTON_KEEP, 'delete_me_no'),
+      ]
     ]
   )

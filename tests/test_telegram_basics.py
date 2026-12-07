@@ -103,7 +103,7 @@ async def test_help_and_unknown_text(setup: tuple[Dispatcher, Bot, FakeSession])
 
   await dispatcher.feed_update(bot, message_update(user, '/help'))
   await dispatcher.feed_update(bot, message_update(user, 'привіт'))
-  await dispatcher.feed_update(bot, message_update(user, texts.BUTTON_SETTINGS))
+  await dispatcher.feed_update(bot, message_update(user, texts.BUTTON_MY_SCHEDULE))
 
   assert [m.text for m in fake.sent()] == [texts.HELP, texts.UNKNOWN_INPUT, texts.COMING_SOON]
 
@@ -212,10 +212,5 @@ async def test_bot_commands_menu() -> None:
 
   [request] = fake.requests
   assert isinstance(request, SetMyCommands)
-  assert [c.command for c in request.commands] == [
-    'start',
-    'schedule',
-    'locations',
-    'help',
-    'cancel',
-  ]
+  assert [c.command for c in request.commands] == list(texts.COMMANDS)
+  assert 'delete_me' in texts.COMMANDS

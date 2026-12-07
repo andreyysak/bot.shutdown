@@ -13,8 +13,10 @@ COMMANDS = {
   'start': 'Головне меню',
   'schedule': 'Мій графік',
   'locations': 'Мої локації',
+  'settings': 'Налаштування',
   'help': 'Як користуватися ботом',
   'cancel': 'Скасувати поточну дію',
+  'delete_me': 'Видалити мої дані',
 }
 
 
@@ -55,7 +57,7 @@ BUTTON_LABEL_HOME = '🏠 Дім'
 BUTTON_LABEL_WORK = '🏢 Робота'
 LABELS = {'home': 'Дім', 'work': 'Робота'}
 MAX_LABEL_LENGTH = 64
-MAX_SUBSCRIPTIONS = 10
+MAX_SUBSCRIPTIONS = 5
 
 CHOOSE_CITY = 'Оберіть місто або область:'
 NO_CITIES = 'Наразі немає доступних міст. Спробуйте пізніше.'
@@ -96,6 +98,87 @@ def locations_list(items: list[tuple[str | None, str, str]]) -> str:
   """items: (назва, місто, підчерга)."""
   lines = ['<b>Мої локації</b>', '']
   for label, city, queue in items:
-    title = escape(label) if label else 'Без назви'
-    lines.append(f'📍 {title}: {escape(city)}, підчерга {escape(queue)}')
+    lines.append(f'📍 {location_name(label)}: {escape(city)}, підчерга {escape(queue)}')
+  lines += ['', 'Оберіть локацію, щоб змінити її налаштування.']
   return '\n'.join(lines)
+
+
+def location_name(label: str | None) -> str:
+  return escape(label) if label else 'Без назви'
+
+
+# Керування локацією
+
+REMINDER_OPTIONS = (None, 15, 30, 60)
+BUTTON_TO_LIST = '⬅️ До списку'
+BUTTON_RENAME = '✏️ Перейменувати'
+BUTTON_CHANGE_QUEUE = '🔀 Змінити підчергу'
+BUTTON_DELETE = '🗑 Видалити'
+BUTTON_CONFIRM_DELETE = '🗑 Так, видалити'
+BUTTON_KEEP = 'Ні, залишити'
+LOCATION_NOT_FOUND = 'Цієї локації вже немає.'
+RENAME_PROMPT = 'Надішліть нову назву локації.'
+QUEUE_TAKEN = 'Ця підчерга вже є в іншій вашій локації.'
+
+
+def reminder_label(minutes: int | None) -> str:
+  return f'за {minutes} хв' if minutes else 'вимкнено'
+
+
+def button_notify(enabled: bool) -> str:
+  return f'🔔 Сповіщення: {"так" if enabled else "ні"}'
+
+
+def button_reminder(minutes: int | None) -> str:
+  return f'⏰ Нагадування: {reminder_label(minutes)}'
+
+
+def location_card(
+  label: str | None, city: str, queue: str, notify: bool, remind_minutes: int | None
+) -> str:
+  return (
+    f'📍 <b>{location_name(label)}</b>\n'
+    f'{escape(city)}, підчерга {escape(queue)}\n\n'
+    f'🔔 Сповіщення про зміни графіка: {"увімкнено" if notify else "вимкнено"}\n'
+    f'⏰ Нагадування перед відключенням: {reminder_label(remind_minutes)}'
+  )
+
+
+def confirm_delete_location(label: str | None) -> str:
+  return f'Видалити локацію «{location_name(label)}»? Сповіщення для неї більше не надходитимуть.'
+
+
+def location_deleted(label: str | None) -> str:
+  return f'Локацію «{location_name(label)}» видалено.'
+
+
+def choose_new_queue(label: str | None, current: str) -> str:
+  return f'Локація «{location_name(label)}», зараз підчерга {escape(current)}. Оберіть нову:'
+
+
+# Налаштування
+
+BUTTON_LOCATIONS = '📍 Мої локації'
+BUTTON_DELETE_ME = '🗑 Видалити мої дані'
+BUTTON_CONFIRM_DELETE_ME = '🗑 Так, видалити все'
+
+
+def button_quiet_hours(enabled: bool) -> str:
+  return f'🌙 Тихі години: {"так" if enabled else "ні"}'
+
+
+def settings(quiet_hours: bool) -> str:
+  state = 'увімкнено' if quiet_hours else 'вимкнено'
+  return (
+    '<b>Налаштування</b>\n\n'
+    f'🌙 Тихі години: {state}. З 23:00 до 07:00 повідомлення надходять без звуку.'
+  )
+
+
+CONFIRM_DELETE_ME = (
+  'Видалити всі ваші дані: локації, налаштування та історію сповіщень? '
+  'Скасувати це неможливо. Щоб користуватися ботом знову, надішліть /start.'
+)
+DATA_DELETED_SHORT = '✅ Дані видалено.'
+DATA_DELETED = 'Ваші дані видалено. Щоб почати знову, надішліть /start.'
+DELETE_CANCELLED = 'Видалення скасовано.'

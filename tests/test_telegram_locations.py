@@ -169,7 +169,7 @@ async def test_label_too_long_keeps_state(setup: tuple[Dispatcher, Bot, FakeSess
   assert await dispatcher.storage.get_state(key) == AddLocation.label.state
 
   # Кнопка меню виходить з діалогу
-  await dispatcher.feed_update(bot, message_update(USER, texts.BUTTON_SETTINGS))
+  await dispatcher.feed_update(bot, message_update(USER, texts.BUTTON_MY_SCHEDULE))
   assert last_text(fake) == texts.COMING_SOON
   assert await dispatcher.storage.get_state(key) is None
 
@@ -206,4 +206,5 @@ async def test_my_locations_list(setup: tuple[Dispatcher, Bot, FakeSession]) -> 
   await click(dispatcher, bot, fake, texts.BUTTON_LABEL_WORK)
   await dispatcher.feed_update(bot, message_update(USER, texts.BUTTON_MY_LOCATIONS))
 
-  assert last_text(fake) == '<b>Мої локації</b>\n\n📍 Робота: Хмельницький, підчерга 6.2'
+  assert last_text(fake).startswith('<b>Мої локації</b>\n\n📍 Робота: Хмельницький, підчерга 6.2')
+  assert button_texts(last_markup(fake)) == [['📍 Робота · 6.2'], [texts.BUTTON_ADD_LOCATION]]
