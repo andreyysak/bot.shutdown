@@ -323,3 +323,11 @@ async def test_image_only_post_is_reported() -> None:
   )
   with pytest.raises(ParseError, match='без рядків підчерг'):
     await provider.fetch()
+
+
+def test_tomorrow_post() -> None:
+  schedule = parse_one(fixture('post_2026-12-08_tomorrow.html'))
+
+  assert schedule.date == dt.date(2026, 12, 8)
+  assert list(schedule.queues) == ALL_QUEUES
+  assert as_text(schedule)['2.2'] == '01:00–03:00; 08:00–11:00; 15:00–18:00'

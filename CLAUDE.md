@@ -10,10 +10,10 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`). The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts). The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
-- `uv run bot`: run the bot (console script `bot = "bot:main"`; checks config and the database, no bot logic yet)
+- `uv run bot`: run the bot (console script `bot = "bot:main"`): refreshes schedules of active cities every `FETCH_INTERVAL_SECONDS` and alerts `ADMIN_IDS`; stops on SIGTERM/SIGINT. No user-facing handlers yet
 - `uv run alembic upgrade head`: apply migrations; `uv run alembic revision --autogenerate --rev-id NNNN -m "..."` after model changes
 - `uv run ruff check` / `uv run ruff format`: lint / format
 - `uv run mypy src`: type check (strict)

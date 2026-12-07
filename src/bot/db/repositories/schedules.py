@@ -2,7 +2,7 @@ import datetime as dt
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -74,3 +74,19 @@ async def add_fetch_log(
   session.add(entry)
   await session.flush()
   return entry
+
+
+async def get_last_successful_fetch(session: AsyncSession, city_id: int) -> dt.datetime | None:
+  """Час останньої успішної перевірки джерела (з новими даними чи без змін)."""
+  return await session.scalar(
+    select(func.max(FetchLog.started_at)).where(
+      FetchLog.city_id == city_id,
+      FetchLog.status.in_([FetchStatus.OK, FetchStatus.UNCHANGED]),
+    )
+  )
+
+
+async def delete_fetch_log_before(session: AsyncSession, city_id: int, before: dt.datetime) -> None:
+  await session.execute(
+    delete(FetchLog).where(FetchLog.city_id == city_id, FetchLog.started_at < before)
+  )
