@@ -10,7 +10,7 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`). The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`). The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
 - `uv run bot`: run the bot (console script `bot = "bot:main"`; checks config and the database, no bot logic yet)
