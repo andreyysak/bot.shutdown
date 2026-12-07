@@ -10,7 +10,7 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`), BS-22 (change notifications: `services/notifications.py` enqueues on refresh events, `telegram/sender.py` sends with rate limit and retries), BS-28 (end-to-end test `tests/test_end_to_end.py`, CI in `.github/workflows/ci.yml`), BS-33 (preparation for many cities: alphabetical city picker, shared provider helpers in `providers/common.py`), BS-34 (Lviv, `providers/loe.py`, migration 0005). Next: epic BS-32, one ticket per oblast centre (BS-34…BS-54); BS-29 (deploy) is postponed by the owner. The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking), BS-16 (onboarding: city → sub-queue → label → today's schedule, `handlers/locations.py`), BS-18 (location management, quiet hours, `/delete_me`: `handlers/manage.py`), BS-19 (schedule text: `domain/timeline.py`, `telegram/schedule_view.py`, `services/views.build_card`), BS-21 ("Мій графік" screen: `handlers/schedule.py`), BS-22 (change notifications: `services/notifications.py` enqueues on refresh events, `telegram/sender.py` sends with rate limit and retries), BS-28 (end-to-end test `tests/test_end_to_end.py`, CI in `.github/workflows/ci.yml`), BS-33 (preparation for many cities: alphabetical city picker, shared provider helpers in `providers/common.py`), BS-34 (Lviv, `providers/loe.py`, migration 0005), BS-35 (Odesa and the shared DTEK provider, `providers/dtek.py`, migration 0006). Next: epic BS-32, one ticket per oblast centre (BS-34…BS-54); BS-29 (deploy) is postponed by the owner. The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
 - `uv run bot`: run the bot (console script `bot = "bot:main"`): refreshes schedules of active cities every `FETCH_INTERVAL_SECONDS` and alerts `ADMIN_IDS`, sends queued notifications, and runs Telegram polling, all in one process; stops on SIGTERM/SIGINT
@@ -67,12 +67,20 @@ Invariants:
 | --- | --- | --- | --- |
 | Хмельницький | Хмельницькобленерго | hoe.com.ua, HTML posts | done (`hoe`) |
 | Львів | Львівобленерго | api.loe.lviv.ua/api/menu_items/{id}, JSON with HTML text | done (`loe`) |
-| Одеса | ДТЕК ОЕМ | dtek-oem.com.ua/ua/shutdowns, `DisconSchedule.fact` JSON in page | open, Incapsula |
+| Одеса | ДТЕК ОЕМ | dtek-oem.com.ua/ua/shutdowns, `DisconSchedule.fact` JSON in page | done (`dtek_oem`) |
 | Київ, Дніпро, Краматорськ | ДТЕК КЕМ, ДнЕМ, ДЕМ | dtek-*.com.ua/ua/shutdowns | Incapsula challenge |
 | Житомир, Рівне, Суми, Черкаси, Кропивницький | обленерго | own sites | open, format not studied |
 | Івано-Франківськ, Луцьк, Ужгород, Чернівці, Вінниця, Харків, Миколаїв | обленерго | own sites | 403 |
 | Чернігів, Полтава, Херсон, Запоріжжя | обленерго | own sites | timeout |
 | Тернопіль | Тернопільобленерго | the owner will provide | BS-31 |
+
+## DTEK sources (observed 2026-12-07)
+
+`https://www.dtek-<oem|kem|dnem|dem>.com.ua/ua/shutdowns`, about 900 KB of HTML. The schedule is JavaScript in the page: `DisconSchedule.fact = {"data": {"<unix midnight, Kyiv>": {"GPV1.1": {"1": "yes", …, "24": "no"}}}, "update": "07.12.2026 21:21", "today": …}` with today and tomorrow.
+
+- Hour `"1"` is 00:00–01:00. Values: `yes` light, `no` outage, `first` outage in the first 30 minutes, `second` in the second 30 minutes. `maybe`, `mfirst`, `msecond` exist only in the weekly forecast `DisconSchedule.preset` and are a `ParseError` in `fact`.
+- Incapsula sometimes answers with a ~200-byte JS stub (`_Incapsula_Resource`); that is a `FetchError`. Browser-like headers (`dtek.HEADERS`) got through for Odesa; Kyiv, Dniepr and Donetsk answered with the stub from the developer's network.
+- Each company is a subclass of `DtekProvider` with its own `key` and `base_url`.
 
 ## Lviv source (observed 2026-12-07)
 
