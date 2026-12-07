@@ -40,8 +40,12 @@ dev = [
 
 [tool.ruff]
 line-length = 100
+indent-width = 2
 target-version = "py312"
 src = ["src", "tests"]
+
+[tool.ruff.format]
+quote-style = "single"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]

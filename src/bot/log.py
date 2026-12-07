@@ -9,15 +9,15 @@ class JsonFormatter(logging.Formatter):
       'time': self.formatTime(record),
       'level': record.levelname,
       'logger': record.name,
-      'message': record.getMessage()
+      'message': record.getMessage(),
     }
-    
+
     if record.exc_info:
       data['exception'] = self.formatException(record.exc_info)
-      
+
     return json.dumps(data, ensure_ascii=False)
-  
-  
+
+
 def setup_logging(level: int = logging.INFO) -> None:
   handler = logging.StreamHandler(sys.stdout)
   handler.setFormatter(JsonFormatter())

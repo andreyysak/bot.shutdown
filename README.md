@@ -2,7 +2,7 @@
 
 Telegram bot for Ukrainian power outage schedules. A user picks a city and an outage sub-queue, and the bot sends the current schedule and a new one whenever it changes. The first city is Khmelnytskyi.
 
-> **Status:** early development. The application currently loads its configuration, checks the database connection and exits. There is no bot logic yet.
+> **Status:** early development. The database schema and migrations are in place; the application loads its configuration, checks the database connection and exits. There is no bot logic yet.
 
 ## Requirements
 
@@ -58,17 +58,21 @@ Edit `.env`. It is ignored by git; never commit it.
 | `DATABASE_URL` | yes | | `mysql+asyncmy://bot:<password>@127.0.0.1:3306/local_shutdown_db` |
 | `ADMIN_IDS` | no | `[]` | Telegram user IDs of admins as a JSON list, e.g. `[123456789]` |
 | `DB_POOL_SIZE` | no | `2` | Database connection pool size |
+| `TEST_DATABASE_URL` | for tests | | Same as `DATABASE_URL`, but for `local_shutdown_db_test`. The tests drop all its tables, so its name must end with `_test`. Without it, database tests are skipped |
 | `FETCH_INTERVAL_SECONDS` | no | `600` | How often to fetch schedules |
 | `PUBLIC_BASE_URL` | no | | Public URL of the HTTP API |
 
 Percent-encode special characters in the database password (`@` becomes `%40`, `:` becomes `%3A`, `/` becomes `%2F`, `#` becomes `%23`).
 
-### 5. Install dependencies and run
+### 5. Install dependencies, migrate and run
 
 ```bash
 uv sync
+uv run alembic upgrade head
 uv run bot
 ```
+
+`alembic upgrade head` creates the tables and adds the cities with their sub-queues.
 
 A successful start logs a JSON line with `"message": "Connection to database is successful"`.
 
@@ -82,3 +86,17 @@ uv run ruff format    # format
 uv run mypy src       # type check
 uv run pytest         # tests
 ```
+
+### Database migrations
+
+Migrations live in `migrations/versions/` and read the database URL from `DATABASE_URL`.
+
+```bash
+uv run alembic upgrade head                                          # apply all
+uv run alembic downgrade -1                                          # undo the last one
+uv run alembic revision --autogenerate --rev-id 0003 -m "describe"   # after changing models
+```
+
+Review every generated migration before committing it. A test (`tests/test_migrations.py`) fails if the models and migrations differ.
+
+Reference data (cities and their sub-queues) is added by data migrations, such as `0002_seed_khmelnytskyi.py`.

@@ -10,15 +10,23 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Tooling is set up (BS-8); the package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories). The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
 - `uv run bot`: run the bot (console script `bot = "bot:main"`; checks config and the database, no bot logic yet)
+- `uv run alembic upgrade head`: apply migrations; `uv run alembic revision --autogenerate --rev-id NNNN -m "..."` after model changes
 - `uv run ruff check` / `uv run ruff format`: lint / format
 - `uv run mypy src`: type check (strict)
 - `uv run pytest`: all tests; a single test: `uv run pytest tests/test_smoke.py::test_settings_require_token_and_database_url`
 
-Copy `.env.example` to `.env` for local settings.
+Copy `.env.example` to `.env` for local settings. Database tests use `TEST_DATABASE_URL` (a database whose name ends with `_test`; the tests drop its tables) and are skipped without it.
+
+Code style: 2-space indent, single quotes (configured in ruff). Comments and docstrings are in Ukrainian.
+
+## Workflow
+
+- Claude implements the Jira tickets itself, in implementation order: take the ticket In Progress or the next To Do, implement it with tests, run ruff, mypy and pytest, then commit and push to `develop` (one commit per ticket, Conventional Commits, mention the ticket key).
+- Commits must not contain a `Co-Authored-By: Claude` trailer or any other Claude attribution.
 
 The backlog is in Jira project [BS](https://specter-service.atlassian.net/jira/software/projects/BS/boards/4): epics BS-1…BS-7, tasks BS-8…BS-31. Titles are numbered in implementation order, descriptions list dependencies and acceptance criteria, and label `mvp` marks the first release.
 
@@ -32,7 +40,7 @@ Package `src/bot/`:
 
 - `providers/`: one module per data source, selected by `cities.provider_key`. Implements `ScheduleProvider.fetch()`, optionally `AddressLookup`.
 - `domain/`: schedules, intervals, diffing. No aiogram or database imports.
-- `db/`: models and repositories.
+- `db/`: models (`models.py`), `UtcDateTime` and naming convention (`base.py`), repositories (`repositories/`, plain async functions taking an `AsyncSession`; the caller owns the transaction).
 - `services/`: schedule refresh, notifications, power monitoring.
 - `telegram/`: handlers, keyboards, texts, image cards.
 - `web/`: heartbeat endpoint.
