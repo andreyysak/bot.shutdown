@@ -29,15 +29,8 @@ logger = logging.getLogger(__name__)
 
 TIMEZONE = ZoneInfo('Europe/Kyiv')
 QUEUE_CODES = frozenset(f'{group}.{sub}' for group in range(1, 7) for sub in (1, 2))
-# Браузерні заголовки: на «ботівський» User-Agent Incapsula частіше відповідає заглушкою
-HEADERS = {
-  'User-Agent': (
-    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
-    '(KHTML, like Gecko) Chrome/131.0 Safari/537.36'
-  ),
-  'Accept': 'text/html,application/xhtml+xml',
-  'Accept-Language': 'uk-UA,uk;q=0.9',
-}
+# Бот представляється чесно (User-Agent з common); просимо лише українську версію сторінки
+HEADERS = {'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'uk-UA,uk;q=0.9'}
 
 _FACT_RE = re.compile(r'DisconSchedule\.fact\s*=\s*')
 _GROUP_RE = re.compile(r'^GPV(\d+\.\d+)$')

@@ -57,6 +57,8 @@ Invariants:
 
 ## Adding a city
 
+Owner's decision (2026-12-07): use only openly available sources. The bot identifies itself with its own User-Agent and does not work around anti-bot protection (Incapsula, 403). A blocked source waits for official access: an API, the company's Telegram channel or an agreement.
+
 1. `providers/<key>.py` with fixtures of real responses in `tests/fixtures/<key>/` and parser tests (including an image-only or blocked response, which must raise, never mean "no outages").
 2. A data migration inserting the city (`slug`, Ukrainian `name`, `provider_key`, `Europe/Kyiv`) and its sub-queue codes; downgrade deletes them. Copy `0002_seed_khmelnytskyi.py`.
 3. A row in the sources table below and a section with what the source looks like.
@@ -79,7 +81,7 @@ Invariants:
 `https://www.dtek-<oem|kem|dnem|dem>.com.ua/ua/shutdowns`, about 900 KB of HTML. The schedule is JavaScript in the page: `DisconSchedule.fact = {"data": {"<unix midnight, Kyiv>": {"GPV1.1": {"1": "yes", …, "24": "no"}}}, "update": "07.12.2026 21:21", "today": …}` with today and tomorrow.
 
 - Hour `"1"` is 00:00–01:00. Values: `yes` light, `no` outage, `first` outage in the first 30 minutes, `second` in the second 30 minutes. `maybe`, `mfirst`, `msecond` exist only in the weekly forecast `DisconSchedule.preset` and are a `ParseError` in `fact`.
-- Incapsula sometimes answers with a ~200-byte JS stub (`_Incapsula_Resource`); that is a `FetchError`. Browser-like headers (`dtek.HEADERS`) got through for Odesa; Kyiv, Dniepr and Donetsk answered with the stub from the developer's network.
+- Incapsula sometimes answers with a ~200-byte JS stub (`_Incapsula_Resource`); that is a `FetchError`. Odesa serves the page to the bot's honest User-Agent; Kyiv, Dnipro and Donetsk answered with the stub from the developer's network.
 - Each company is a subclass of `DtekProvider` with its own `key` and `base_url`.
 
 ## Lviv source (observed 2026-12-07)

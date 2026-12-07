@@ -1,6 +1,5 @@
 import datetime as dt
 import json
-import re
 from pathlib import Path
 
 import httpx
@@ -104,14 +103,14 @@ def test_provider_is_registered() -> None:
   assert registry.get_provider_class('dtek_oem') is dtek.DtekOdesaProvider
 
 
-async def test_fetch_uses_browser_headers() -> None:
+async def test_fetch_identifies_as_bot() -> None:
   requests: list[httpx.Request] = []
   days = await make_provider(fixture('oem_2026-12-07.html'), requests).fetch()
 
   assert [d.date for d in days] == [TODAY, dt.date(2026, 12, 8)]
   [request] = requests
   assert str(request.url) == URL
-  assert re.match(r'Mozilla/5\.0 \(Macintosh', request.headers['User-Agent'])
+  assert 'shutdown-bot' in request.headers['User-Agent']
 
 
 async def test_fetch_drops_past_days_and_requires_today() -> None:
