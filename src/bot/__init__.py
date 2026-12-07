@@ -4,7 +4,6 @@ import signal
 import sys
 
 import httpx
-from aiogram import Bot
 from pydantic import ValidationError
 
 from bot.config import Settings
@@ -12,6 +11,7 @@ from bot.db.engine import check_connection, create_engine, create_session_factor
 from bot.log import setup_logging
 from bot.services.refresh import ScheduleRefresher
 from bot.telegram.admin import TelegramAdminNotifier
+from bot.telegram.app import create_bot, create_dispatcher, set_commands
 
 logger = logging.getLogger(__name__)
 
@@ -32,15 +32,38 @@ async def run(settings: Settings) -> None:
     stop = asyncio.Event()
     _stop_on_signals(stop)
 
-    async with httpx.AsyncClient() as http, Bot(settings.bot_token.get_secret_value()) as bot:
+    session_factory = create_session_factory(engine)
+    bot = create_bot(settings.bot_token.get_secret_value())
+    dispatcher = create_dispatcher(session_factory)
+
+    async with httpx.AsyncClient() as http, bot:
       refresher = ScheduleRefresher(
-        create_session_factory(engine),
+        session_factory,
         http,
         TelegramAdminNotifier(bot, settings.admin_ids),
         interval=settings.fetch_interval_seconds,
         alert_after_failures=settings.alert_after_failures,
       )
-      await refresher.run(stop)
+      await set_commands(bot)
+      await bot.delete_webhook()
+
+      async with asyncio.TaskGroup() as group:
+        group.create_task(refresher.run(stop), name='refresh')
+        polling = group.create_task(
+          dispatcher.start_polling(
+            bot,
+            handle_signals=False,
+            close_bot_session=False,
+            allowed_updates=dispatcher.resolve_used_update_types(),
+          ),
+          name='polling',
+        )
+        await stop.wait()
+        try:
+          await dispatcher.stop_polling()
+        except RuntimeError:
+          # Сигнал прийшов раніше, ніж polling встиг стартувати
+          polling.cancel()
     logger.info('Бот зупинено')
   finally:
     await engine.dispose()

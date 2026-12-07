@@ -10,10 +10,10 @@ The owner communicates in Ukrainian, and all bot-facing text is Ukrainian.
 
 ## Status
 
-Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts). The package is `src/bot/` (project name `shutdown`). Commands:
+Done: BS-8 (tooling), BS-9 (config, logging), BS-10 (schema, models, migrations, repositories), BS-11 (provider contract and registry), BS-12 (Khmelnytskyi parser, `providers/hoe.py`), BS-13 (schedule versions and per-sub-queue diff: `domain/diff.py`, `services/schedules.py`), BS-14 (`services/refresh.py`: per-city refresh loop, `fetch_log`, backoff, admin alerts), BS-15 (aiogram skeleton: `/start`, `/help`, `/cancel`, main menu, blocking). The package is `src/bot/` (project name `shutdown`). Commands:
 
 - `uv sync`: install dependencies
-- `uv run bot`: run the bot (console script `bot = "bot:main"`): refreshes schedules of active cities every `FETCH_INTERVAL_SECONDS` and alerts `ADMIN_IDS`; stops on SIGTERM/SIGINT. No user-facing handlers yet
+- `uv run bot`: run the bot (console script `bot = "bot:main"`): refreshes schedules of active cities every `FETCH_INTERVAL_SECONDS` and alerts `ADMIN_IDS`, plus Telegram polling, in one process; stops on SIGTERM/SIGINT
 - `uv run alembic upgrade head`: apply migrations; `uv run alembic revision --autogenerate --rev-id NNNN -m "..."` after model changes
 - `uv run ruff check` / `uv run ruff format`: lint / format
 - `uv run mypy src`: type check (strict)
@@ -42,7 +42,7 @@ Package `src/bot/`:
 - `domain/`: schedules, intervals, diffing. No aiogram or database imports.
 - `db/`: models (`models.py`), `UtcDateTime` and naming convention (`base.py`), repositories (`repositories/`, plain async functions taking an `AsyncSession`; the caller owns the transaction).
 - `services/`: schedule refresh, notifications, power monitoring.
-- `telegram/`: handlers, keyboards, texts, image cards.
+- `telegram/`: `app.py` builds the Dispatcher (`create_dispatcher(session_factory, routers=[...])`), `texts.py` holds every user-facing string, `keyboards.py`, `middlewares.py` (DB session per update with commit/rollback, user upsert on messages and callbacks only, throttling), `handlers/` (each module exposes `create_router()`; feature routers go in `routers=` and run before the fallback with "coming soon" stubs). FSM storage is in memory. Handler tests feed updates through `tests/telegram_helpers.py` (fake Bot API session, real test database).
 - `web/`: heartbeat endpoint.
 
 Data flow: scheduler → provider → validate → store a new version only if the normalized data changed → per-sub-queue diff → notification outbox → rate-limited Telegram sender. User requests read from the database only.
