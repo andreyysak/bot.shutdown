@@ -24,15 +24,17 @@ async def _user(session: AsyncSession, telegram_id: int = 1001) -> User:
 
 
 async def test_seeded_city_and_queues(session: AsyncSession) -> None:
-  active = await cities.list_active_cities(session)
-  assert [city.slug for city in active] == ['khmelnytskyi']
+  active = {city.slug: city for city in await cities.list_active_cities(session)}
+  assert {'khmelnytskyi': 'hoe', 'lviv': 'loe'}.items() <= {
+    slug: city.provider_key for slug, city in active.items()
+  }.items()
 
-  city = active[0]
-  assert city.timezone == 'Europe/Kyiv'
-  queues = await cities.list_queues(session, city.id)
-  assert [queue.code for queue in queues][:3] == ['1.1', '1.2', '2.1']
-  assert len(queues) == 12
-  assert await cities.get_queue(session, city.id, '7.1') is None
+  for city in active.values():
+    assert city.timezone == 'Europe/Kyiv'
+    queues = await cities.list_queues(session, city.id)
+    assert [queue.code for queue in queues][:3] == ['1.1', '1.2', '2.1']
+    assert len(queues) == 12
+    assert await cities.get_queue(session, city.id, '7.1') is None
 
 
 async def test_upsert_user_updates_names_and_unblocks(session: AsyncSession) -> None:

@@ -25,7 +25,9 @@ def test_parse_time_ranges(text: str, expected: list[tuple[int, int]]) -> None:
   assert common.parse_time_ranges(text) == [Interval(*pair) for pair in expected]
 
 
-@pytest.mark.parametrize('text', ['', 'з 12:00', '12:00-16:00 і ще 3 години', '25:00-26:00'])
+@pytest.mark.parametrize(
+  'text', ['', 'з 12:00', '12:00-16:00 і ще 3 години', '25:00-26:00', 'з 00:00 до 00:00']
+)
 def test_parse_time_ranges_rejects_garbage(text: str) -> None:
   with pytest.raises(ParseError):
     common.parse_time_ranges(text)

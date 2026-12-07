@@ -13,7 +13,7 @@ from bot.db.models import City, Queue, Schedule, User
 from bot.db.repositories import schedules, subscriptions, users
 from bot.db.repositories.schedules import IntervalRow
 from bot.services.views import city_today
-from bot.telegram import texts
+from bot.telegram import keyboards, texts
 from bot.telegram.app import create_dispatcher
 from bot.telegram.handlers.locations import AddLocation
 from tests.telegram_helpers import FakeSession, callback_update, make_bot, message_update, tg_user
@@ -185,7 +185,9 @@ async def test_new_city_appears_and_inactive_is_hidden(
     session.add(hidden)
 
   await dispatcher.feed_update(bot, message_update(USER, '/start'))
-  assert button_texts(last_markup(fake)) == [['Тернопіль', 'Хмельницький']]
+  cities = [name for row in button_texts(last_markup(fake)) for name in row]
+  assert 'Тернопіль' in cities and 'Приховане' not in cities
+  assert cities == sorted(cities, key=keyboards.alphabetical_key)
 
   # Місто без провайдера: сітка без кнопки «Не знаю свою чергу»
   await click(dispatcher, bot, fake, 'Тернопіль')

@@ -118,7 +118,7 @@ def parse_time_ranges(text: str, line: str | None = None) -> list[Interval]:
   for match in _RANGE_RE.finditer(normalized):
     start = to_minute(match[1], match[2], line)
     end = to_minute(match[3], match[4], line)
-    if end == 0:
+    if end == 0 and start > 0:
       end = MINUTES_IN_DAY  # «22:00-00:00» означає до кінця доби
     if not 0 <= start < end <= MINUTES_IN_DAY:
       raise ParseError(f'Некоректний інтервал у рядку: {line!r}')
