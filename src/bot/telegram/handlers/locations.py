@@ -1,5 +1,7 @@
 """Додавання локації: місто → підчерга → назва → графік на сьогодні."""
 
+import datetime as dt
+
 from aiogram import F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
@@ -10,11 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.db.models import Queue, User
 from bot.db.repositories import cities, subscriptions
 from bot.providers import registry
-from bot.services.views import city_today, get_queue_day
+from bot.services.views import build_card, city_today
 from bot.telegram import keyboards, texts
 from bot.telegram.keyboards import BackCallback, CityCallback, LabelCallback, QueueCallback
 from bot.telegram.replies import alert, reply
-from bot.telegram.schedule_view import queue_day_text
+from bot.telegram.schedule_view import render_day
 
 
 class AddLocation(StatesGroup):
@@ -123,9 +125,11 @@ async def _save(
     await subscriptions.add_subscription(session, user.id, queue.id, label=label)
     header = texts.location_added(label, queue.code)
 
-  today = city_today(queue.city)
-  day = await get_queue_day(session, queue.city_id, queue.id, today)
-  await reply(target, f'{header}\n\n{queue_day_text(day, today, queue.code, label)}')
+  now = dt.datetime.now(dt.UTC)
+  card = await build_card(
+    session, queue.city, queue.id, queue.code, label, city_today(queue.city, now)
+  )
+  await reply(target, f'{header}\n\n{render_day(card, now)}')
 
 
 async def on_label_button(

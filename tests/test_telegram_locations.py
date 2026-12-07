@@ -108,9 +108,10 @@ async def test_start_to_schedule_in_three_clicks(
 
   result = last_text(fake)
   assert result.startswith('✅ Локацію «Дім» (підчерга 1.1) додано.')
-  assert '🔴 12:00–16:00 (4 год)' in result
-  assert '🔴 18:00–22:00 (4 год)' in result
-  assert 'Без світла загалом: 8 год' in result
+  # Позначки «минуло» / «зараз» залежать від поточного часу, тож перевіряємо початок рядків
+  assert '⬛ 12:00 – 16:00  (4 год)' in result
+  assert '⬛ 18:00 – 22:00  (4 год)' in result
+  assert 'Без світла: 8 год · Зі світлом: 16 год' in result
   async with session_factory() as session:
     user = await users.get_user(session, USER.id)
     assert user is not None
@@ -142,7 +143,7 @@ async def test_custom_label_and_duplicate(
   await dispatcher.feed_update(bot, message_update(USER, '  Дача   <батьків> '))
   result = last_text(fake)
   assert result.startswith('✅ Локацію «Дача &lt;батьків&gt;» (підчерга 3.1) додано.')
-  assert 'Графіка на цей день ще немає' in result
+  assert 'Графік на цей день ще не опубліковано' in result
 
   # Повторне додавання тієї ж підчерги не створює дубль
   await dispatcher.feed_update(bot, message_update(USER, texts.BUTTON_MY_LOCATIONS))
