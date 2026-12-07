@@ -171,7 +171,7 @@ async def test_label_too_long_keeps_state(setup: tuple[Dispatcher, Bot, FakeSess
 
   # Кнопка меню виходить з діалогу
   await dispatcher.feed_update(bot, message_update(USER, texts.BUTTON_MY_SCHEDULE))
-  assert last_text(fake) == texts.COMING_SOON
+  assert last_text(fake) == texts.NO_LOCATIONS
   assert await dispatcher.storage.get_state(key) is None
 
 

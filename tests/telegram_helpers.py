@@ -7,7 +7,14 @@ from typing import Any
 
 from aiogram import Bot
 from aiogram.client.session.base import BaseSession
-from aiogram.methods import AnswerCallbackQuery, GetMe, SendMessage, TelegramMethod
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import (
+  AnswerCallbackQuery,
+  EditMessageText,
+  GetMe,
+  SendMessage,
+  TelegramMethod,
+)
 from aiogram.types import (
   CallbackQuery,
   Chat,
@@ -28,6 +35,8 @@ class FakeSession(BaseSession):
   def __init__(self) -> None:
     super().__init__()
     self.requests: list[TelegramMethod[Any]] = []
+    # Якщо задано, редагування повідомлення завершується TelegramBadRequest з цим текстом
+    self.edit_error: str | None = None
 
   async def make_request(
     self,
@@ -36,6 +45,8 @@ class FakeSession(BaseSession):
     timeout: int | None = None,  # noqa: ASYNC109  сигнатура з aiogram
   ) -> Any:
     self.requests.append(method)
+    if isinstance(method, EditMessageText) and self.edit_error is not None:
+      raise TelegramBadRequest(method=method, message=self.edit_error)
     if isinstance(method, GetMe):
       return BOT_USER
     if isinstance(method, SendMessage):
@@ -64,6 +75,9 @@ class FakeSession(BaseSession):
 
   def sent(self) -> list[SendMessage]:
     return [r for r in self.requests if isinstance(r, SendMessage)]
+
+  def edits(self) -> list[EditMessageText]:
+    return [r for r in self.requests if isinstance(r, EditMessageText)]
 
   def answers(self) -> list[AnswerCallbackQuery]:
     return [r for r in self.requests if isinstance(r, AnswerCallbackQuery)]

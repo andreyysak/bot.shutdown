@@ -198,3 +198,37 @@ def confirm_delete_me() -> InlineKeyboardMarkup:
       ]
     ]
   )
+
+
+class ScheduleCallback(CallbackData, prefix='sched'):
+  sub_id: int
+  day: int = 0  # 0 сьогодні, 1 завтра
+
+
+def _sched(text: str, sub_id: int, day: int) -> InlineKeyboardButton:
+  return InlineKeyboardButton(
+    text=text, callback_data=ScheduleCallback(sub_id=sub_id, day=day).pack()
+  )
+
+
+def schedule(
+  current: Subscription, items: Sequence[Subscription], day: int
+) -> InlineKeyboardMarkup:
+  def mark(text: str, selected: bool) -> str:
+    return f'• {text} •' if selected else text
+
+  rows = [
+    [
+      _sched(mark(texts.BUTTON_TODAY, day == 0), current.id, 0),
+      _sched(mark(texts.BUTTON_TOMORROW, day == 1), current.id, 1),
+    ],
+    [_sched(texts.BUTTON_REFRESH, current.id, day)],
+  ]
+  # Перемикач локацій, якщо їх кілька
+  others = [item for item in items if item.id != current.id]
+  if others:
+    rows += [
+      [_sched(f'📍 {item.label or "Без назви"} · {item.queue.code}', item.id, day)]
+      for item in others
+    ]
+  return InlineKeyboardMarkup(inline_keyboard=rows)

@@ -105,7 +105,7 @@ async def test_help_and_unknown_text(setup: tuple[Dispatcher, Bot, FakeSession])
   await dispatcher.feed_update(bot, message_update(user, 'привіт'))
   await dispatcher.feed_update(bot, message_update(user, texts.BUTTON_MY_SCHEDULE))
 
-  assert [m.text for m in fake.sent()] == [texts.HELP, texts.UNKNOWN_INPUT, texts.COMING_SOON]
+  assert [m.text for m in fake.sent()] == [texts.HELP, texts.UNKNOWN_INPUT, texts.NO_LOCATIONS]
 
 
 async def test_cancel_clears_any_state(setup: tuple[Dispatcher, Bot, FakeSession]) -> None:

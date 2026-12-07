@@ -2,7 +2,7 @@
 
 Telegram bot for Ukrainian power outage schedules. A user picks a city and an outage sub-queue, and the bot sends the current schedule and a new one whenever it changes. The first city is Khmelnytskyi.
 
-> **Status:** early development. The bot collects the Khmelnytskyi schedule every few minutes, stores a new version when it changes and alerts admins about source problems. In Telegram a user picks a city, a sub-queue and a location name, and immediately sees today's schedule.
+> **Status:** early development. The bot collects the Khmelnytskyi schedule every few minutes, stores a new version when it changes and alerts admins about source problems. In Telegram a user adds locations (city, sub-queue, name), views today's and tomorrow's schedule and manages settings. Change notifications are next.
 
 ## Requirements
 

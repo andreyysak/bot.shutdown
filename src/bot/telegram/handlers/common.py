@@ -30,11 +30,6 @@ async def cancel(message: Message, state: FSMContext) -> None:
   )
 
 
-async def coming_soon(message: Message, state: FSMContext) -> None:
-  await state.clear()
-  await message.answer(texts.COMING_SOON, reply_markup=keyboards.main_menu())
-
-
 async def unknown(message: Message) -> None:
   await message.answer(texts.UNKNOWN_INPUT, reply_markup=keyboards.main_menu())
 
@@ -50,13 +45,7 @@ def create_router() -> Router:
 
 
 def create_fallback_router() -> Router:
-  """Підключається останнім: заглушки ще не реалізованих розділів і відповідь на решту."""
+  """Підключається останнім: відповідає на все, що не обробили інші роутери."""
   router = Router(name='fallback')
-  # Кнопки меню працюють з будь-якого стану й скидають його
-  for trigger in (
-    Command('schedule'),
-    F.text == texts.BUTTON_MY_SCHEDULE,
-  ):
-    router.message.register(coming_soon, trigger)
   router.message.register(unknown, StateFilter(None))
   return router
