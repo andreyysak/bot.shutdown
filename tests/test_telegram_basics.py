@@ -87,7 +87,10 @@ async def test_start_twice_creates_one_user(
       select(func.count()).select_from(User).where(User.telegram_id == user.id)
     )
   assert count == 1
-  [first, second] = fake.sent()
+  # Без локацій після вітання одразу йде вибір міста
+  first, choose_city, second, _ = fake.sent()
+  assert choose_city.text == texts.CHOOSE_CITY
+  assert second.text == first.text
   assert first.text.startswith('Вітаю, &lt;Андрій&gt;!')
   assert isinstance(first.reply_markup, ReplyKeyboardMarkup)
   buttons = [button.text for row in first.reply_markup.keyboard for button in row]
@@ -147,7 +150,7 @@ async def test_block_and_unblock(
   await dispatcher.feed_update(bot, membership_update(user, blocked=False))
   stored = await load_user(session_factory, user.id)
   assert stored is not None and not stored.is_bot_blocked
-  assert len(fake.sent()) == 1
+  assert len(fake.sent()) == 2  # лише відповіді на /start
 
 
 async def test_writing_to_bot_unblocks_user(
@@ -209,4 +212,10 @@ async def test_bot_commands_menu() -> None:
 
   [request] = fake.requests
   assert isinstance(request, SetMyCommands)
-  assert [c.command for c in request.commands] == ['start', 'schedule', 'help', 'cancel']
+  assert [c.command for c in request.commands] == [
+    'start',
+    'schedule',
+    'locations',
+    'help',
+    'cancel',
+  ]

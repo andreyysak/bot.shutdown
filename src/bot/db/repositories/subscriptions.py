@@ -1,6 +1,6 @@
 from collections.abc import Collection
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -58,3 +58,18 @@ async def list_change_subscribers(
     .order_by(Subscription.id)
   )
   return list(result)
+
+
+async def count_user_subscriptions(session: AsyncSession, user_id: int) -> int:
+  count = await session.scalar(
+    select(func.count()).select_from(Subscription).where(Subscription.user_id == user_id)
+  )
+  return count or 0
+
+
+async def find_subscription(
+  session: AsyncSession, user_id: int, queue_id: int
+) -> Subscription | None:
+  return await session.scalar(
+    select(Subscription).where(Subscription.user_id == user_id, Subscription.queue_id == queue_id)
+  )

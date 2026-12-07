@@ -299,6 +299,7 @@ def _pick_freshest(parsed: Iterable[tuple[DaySchedule, int]]) -> list[DaySchedul
 @register
 class HoeProvider(ScheduleProvider):
   key = 'hoe'
+  queue_lookup_url = f'{BASE_URL}/shutdown/queue'
 
   def today(self) -> dt.date:
     return dt.datetime.now(TIMEZONE).date()

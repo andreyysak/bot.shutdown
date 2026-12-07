@@ -1,5 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from bot.db.models import City, Queue
 
@@ -20,3 +21,14 @@ async def list_queues(session: AsyncSession, city_id: int) -> list[Queue]:
 
 async def get_queue(session: AsyncSession, city_id: int, code: str) -> Queue | None:
   return await session.scalar(select(Queue).where(Queue.city_id == city_id, Queue.code == code))
+
+
+async def get_queue_by_id(session: AsyncSession, queue_id: int) -> Queue | None:
+  """Підчерга разом з містом."""
+  return await session.scalar(
+    select(Queue).where(Queue.id == queue_id).options(joinedload(Queue.city))
+  )
+
+
+async def get_city(session: AsyncSession, city_id: int) -> City | None:
+  return await session.get(City, city_id)

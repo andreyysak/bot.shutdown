@@ -2,14 +2,20 @@ from aiogram import F, Router
 from aiogram.filters import Command, CommandStart, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import User
+from bot.db.repositories import subscriptions
 from bot.telegram import keyboards, texts
+from bot.telegram.handlers import locations
 
 
-async def start(message: Message, state: FSMContext, user: User) -> None:
+async def start(message: Message, state: FSMContext, user: User, session: AsyncSession) -> None:
   await state.clear()
   await message.answer(texts.welcome(user.first_name), reply_markup=keyboards.main_menu())
+  # Новий користувач одразу переходить до вибору міста
+  if await subscriptions.count_user_subscriptions(session, user.id) == 0:
+    await locations.show_cities(message, session, user, state)
 
 
 async def help_(message: Message) -> None:
@@ -24,7 +30,8 @@ async def cancel(message: Message, state: FSMContext) -> None:
   )
 
 
-async def coming_soon(message: Message) -> None:
+async def coming_soon(message: Message, state: FSMContext) -> None:
+  await state.clear()
   await message.answer(texts.COMING_SOON, reply_markup=keyboards.main_menu())
 
 
@@ -45,12 +52,12 @@ def create_router() -> Router:
 def create_fallback_router() -> Router:
   """Підключається останнім: заглушки ще не реалізованих розділів і відповідь на решту."""
   router = Router(name='fallback')
+  # Кнопки меню працюють з будь-якого стану й скидають його
   for trigger in (
     Command('schedule'),
     F.text == texts.BUTTON_MY_SCHEDULE,
-    F.text == texts.BUTTON_MY_LOCATIONS,
     F.text == texts.BUTTON_SETTINGS,
   ):
-    router.message.register(coming_soon, trigger, StateFilter(None))
+    router.message.register(coming_soon, trigger)
   router.message.register(unknown, StateFilter(None))
   return router

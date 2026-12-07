@@ -10,7 +10,7 @@ from aiogram.types import BotCommand, ErrorEvent
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot.telegram import texts
-from bot.telegram.handlers import common, membership
+from bot.telegram.handlers import common, locations, membership
 from bot.telegram.middlewares import DbSessionMiddleware, ThrottlingMiddleware, UserMiddleware
 
 logger = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ def create_dispatcher(
   dispatcher.include_routers(
     membership.create_router(),
     common.create_router(),
+    locations.create_router(),
     *(routers or []),
     common.create_fallback_router(),
   )

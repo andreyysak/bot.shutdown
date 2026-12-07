@@ -30,6 +30,8 @@ class ScheduleProvider(ABC):
   """
 
   key: ClassVar[str]
+  # Сторінка джерела, де користувач може дізнатися свою підчергу за адресою
+  queue_lookup_url: ClassVar[str | None] = None
 
   def __init__(self, http: httpx.AsyncClient) -> None:
     self.http = http
